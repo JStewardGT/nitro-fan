@@ -11,7 +11,10 @@ use chart::{TempChart, COLOR_CPU, COLOR_GPU, HISTORY_LEN};
 use iced::widget::{
     button, canvas, column, container, progress_bar, row, slider, text, Space,
 };
-use iced::{time, Alignment, Background, Border, Color, Element, Length, Size, Subscription, Task, Theme};
+use iced::{
+    time, window, Alignment, Background, Border, Color, Element, Length, Size, Subscription, Task,
+    Theme,
+};
 use nitro_fan_core::{
     send_request, Config, FanMode, Request, Response, TelemetrySnapshot, DEFAULT_SOCKET_PATH,
     MAX_FAN_RPM,
@@ -192,7 +195,7 @@ impl NitroGui {
         let header = row![
             column![
                 text("NITRO FAN").size(20).color(Color::from_rgb(0.95, 0.96, 0.98)),
-                text("Acer Nitro AN515-52 · Control térmico")
+                text("Acer Nitro AN515-52 - Control térmico")
                     .size(11)
                     .color(Color::from_rgb(0.56, 0.60, 0.68)),
             ]
@@ -200,13 +203,13 @@ impl NitroGui {
             Space::with_width(Length::Fill),
             container(
                 row![
-                    text("●").size(10).color(dot_color),
+                    status_dot(dot_color),
                     text(conn_label).size(11).color(Color::from_rgb(0.82, 0.85, 0.90)),
                 ]
                 .spacing(6)
                 .align_y(Alignment::Center)
             )
-            .padding([4, 10])
+            .padding([5, 10])
             .style(pill_style(Color::from_rgb(0.11, 0.13, 0.17))),
         ]
         .align_y(Alignment::Center);
@@ -222,8 +225,12 @@ impl NitroGui {
                 .unwrap_or("Temperatura crítica");
             let banner = container(
                 row![
+                    container(text("!").size(12).color(Color::from_rgb(0.08, 0.08, 0.10)))
+                        .padding([2, 7])
+                        .style(pill_style(Color::from_rgb(1.0, 0.72, 0.18))),
+                    Space::with_width(8),
                     column![
-                        text("⚠ Protección Térmica Activa")
+                        text("Protección Térmica Activa")
                             .size(13)
                             .color(Color::from_rgb(1.0, 0.80, 0.30)),
                         text(reason)
@@ -272,9 +279,19 @@ impl NitroGui {
                 .size(11)
                 .color(Color::from_rgb(0.65, 0.69, 0.76)),
             Space::with_width(Length::Fill),
-            text("■ CPU").size(11).color(COLOR_CPU),
-            Space::with_width(10),
-            text("■ GPU").size(11).color(COLOR_GPU),
+            row![
+                color_swatch(COLOR_CPU),
+                text("CPU").size(11).color(COLOR_CPU),
+            ]
+            .spacing(5)
+            .align_y(Alignment::Center),
+            Space::with_width(12),
+            row![
+                color_swatch(COLOR_GPU),
+                text("GPU").size(11).color(COLOR_GPU),
+            ]
+            .spacing(5)
+            .align_y(Alignment::Center),
         ]
         .align_y(Alignment::Center);
 
@@ -318,9 +335,9 @@ impl NitroGui {
 
         // Footer row: settings toggle + status note
         let toggle_text = if self.show_settings {
-            "▾ Ocultar configuración"
+            "[-] Ocultar configuración"
         } else {
-            "▸ Configuración / Curva"
+            "[+] Configuración / Curva"
         };
         let mut footer = row![
             button(text(toggle_text).size(11).color(Color::from_rgb(0.75, 0.79, 0.86)))
@@ -342,13 +359,18 @@ impl NitroGui {
 
         // Collapsible settings
         if self.show_settings {
-            let mut curve_lines = String::new();
-            for pt in &self.config.cpu_curve {
-                curve_lines.push_str(&format!(
-                    "{:.0}°C ↑ / {:.0}°C ↓ → {}%   ",
-                    pt.up_temp_c, pt.down_temp_c, pt.fan_pct
-                ));
-            }
+            let curve_parts: Vec<String> = self
+                .config
+                .cpu_curve
+                .iter()
+                .map(|pt| {
+                    format!(
+                        "{:.0}°C/{:.0}°C: {}%",
+                        pt.up_temp_c, pt.down_temp_c, pt.fan_pct
+                    )
+                })
+                .collect();
+            let curve_lines = format!("Curva Auto (sube/baja): {}", curve_parts.join("  |  "));
             let settings_box = container(
                 column![
                     row![
@@ -360,7 +382,7 @@ impl NitroGui {
                         .color(Color::from_rgb(0.88, 0.90, 0.94)),
                         Space::with_width(Length::Fill),
                         text(format!(
-                            "Alerta: CPU ≥ {:.0}°C · GPU ≥ {:.0}°C",
+                            "Alerta: CPU >= {:.0}°C | GPU >= {:.0}°C",
                             self.config.cpu_critical_temp_c, self.config.gpu_critical_temp_c
                         ))
                         .size(10)
@@ -368,7 +390,7 @@ impl NitroGui {
                     ]
                     .align_y(Alignment::Center),
                     slider(10..=50, self.config.min_mode_duty_pct, Message::MinDutyChanged),
-                    text(curve_lines.trim().to_string())
+                    text(curve_lines)
                         .size(10)
                         .color(Color::from_rgb(0.60, 0.66, 0.74)),
                     row![
@@ -569,6 +591,87 @@ fn subtle_btn_style() -> impl Fn(&Theme, button::Status) -> button::Style {
     }
 }
 
+fn status_dot<'a>(color: Color) -> Element<'a, Message> {
+    container(Space::new(8, 8))
+        .style(move |_| container::Style {
+            background: Some(Background::Color(color)),
+            border: Border {
+                radius: 4.0.into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        })
+        .into()
+}
+
+fn color_swatch<'a>(color: Color) -> Element<'a, Message> {
+    container(Space::new(9, 9))
+        .style(move |_| container::Style {
+            background: Some(Background::Color(color)),
+            border: Border {
+                radius: 2.5.into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        })
+        .into()
+}
+
+fn build_window_icon() -> Option<window::Icon> {
+    const SIZE: usize = 32;
+    let mut rgba = vec![0u8; SIZE * SIZE * 4];
+    let center = (SIZE as f32 - 1.0) / 2.0;
+    let (cr, cg, cb) = (0x00u8, 0xD2u8, 0xA0u8);
+
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let dx = x as f32 - center;
+            let dy = y as f32 - center;
+            let dist = (dx * dx + dy * dy).sqrt();
+            let angle = dy.atan2(dx);
+
+            let mut alpha: f32 = 0.0;
+            let (mut r, mut g, mut b) = (cr, cg, cb);
+
+            if (12.2..=15.0).contains(&dist) {
+                let edge = ((dist - 12.2).min(15.0 - dist) * 1.5).clamp(0.0, 1.0);
+                alpha = alpha.max(edge);
+            }
+            if dist < 12.3 {
+                alpha = alpha.max(0.92);
+                r = 0x14;
+                g = 0x17;
+                b = 0x1F;
+            }
+            if (2.5..=10.8).contains(&dist) {
+                let twist = dist * 0.11;
+                let lobe = ((angle - twist) * 4.0).sin();
+                if lobe > 0.25 {
+                    let blade_a = ((lobe - 0.25) * 2.2).clamp(0.0, 1.0);
+                    alpha = alpha.max(blade_a);
+                    r = ((r as f32) * (1.0 - blade_a) + (cr as f32) * blade_a) as u8;
+                    g = ((g as f32) * (1.0 - blade_a) + (cg as f32) * blade_a) as u8;
+                    b = ((b as f32) * (1.0 - blade_a) + (cb as f32) * blade_a) as u8;
+                }
+            }
+            if dist <= 3.2 {
+                alpha = 1.0;
+                r = cr;
+                g = cg;
+                b = cb;
+            }
+
+            let idx = (y * SIZE + x) * 4;
+            rgba[idx] = r;
+            rgba[idx + 1] = g;
+            rgba[idx + 2] = b;
+            rgba[idx + 3] = (alpha * 255.0).round() as u8;
+        }
+    }
+
+    window::icon::from_rgba(rgba, SIZE as u32, SIZE as u32).ok()
+}
+
 fn main() -> iced::Result {
     let _lock = match acquire_single_instance_lock() {
         Some(l) => l,
@@ -583,7 +686,11 @@ fn main() -> iced::Result {
     iced::application("NitroFan — Acer Nitro AN515-52", NitroGui::update, NitroGui::view)
         .subscription(NitroGui::subscription)
         .theme(|_| Theme::Dark)
-        .window_size(Size::new(540.0, 440.0))
-        .resizable(true)
+        .window(window::Settings {
+            size: Size::new(540.0, 440.0),
+            resizable: true,
+            icon: build_window_icon(),
+            ..Default::default()
+        })
         .run_with(move || NitroGui::new(socket_path.clone()))
 }

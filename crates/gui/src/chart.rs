@@ -85,7 +85,7 @@ impl<'a, Message> canvas::Program<Message> for TempChart<'a> {
             x += 9.0;
         }
 
-        // Helper to draw a series
+        // Helper to draw a series (plus a dot on the latest sample)
         let draw_series = |frame: &mut Frame, data: &VecDeque<Option<f32>>, color: Color| {
             let len = HISTORY_LEN.max(data.len());
             if len < 2 {
@@ -93,6 +93,7 @@ impl<'a, Message> canvas::Program<Message> for TempChart<'a> {
             }
             let step_x = plot_w / (len - 1) as f32;
             let offset = len.saturating_sub(data.len());
+            let mut last_pt: Option<Point> = None;
 
             let path = Path::new(|b| {
                 let mut pen_down = false;
@@ -100,11 +101,13 @@ impl<'a, Message> canvas::Program<Message> for TempChart<'a> {
                     if let Some(temp) = sample {
                         let px = pad_left + (offset + i) as f32 * step_x;
                         let py = y_for(*temp);
+                        let pt = Point::new(px, py);
+                        last_pt = Some(pt);
                         if !pen_down {
-                            b.move_to(Point::new(px, py));
+                            b.move_to(pt);
                             pen_down = true;
                         } else {
-                            b.line_to(Point::new(px, py));
+                            b.line_to(pt);
                         }
                     } else {
                         pen_down = false;
@@ -113,6 +116,10 @@ impl<'a, Message> canvas::Program<Message> for TempChart<'a> {
             });
 
             frame.stroke(&path, Stroke::default().with_color(color).with_width(2.0));
+            if let Some(pt) = last_pt {
+                let dot = Path::circle(pt, 3.0);
+                frame.fill(&dot, color);
+            }
         };
 
         draw_series(&mut frame, self.cpu_history, COLOR_CPU);

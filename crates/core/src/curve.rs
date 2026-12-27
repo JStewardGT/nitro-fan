@@ -52,12 +52,12 @@ impl FanControllerState {
             self.safety_override_active = true;
             let mut parts = Vec::new();
             if let Some(t) = cpu_hit {
-                parts.push(format!("CPU {:.0}°C ≥ {:.0}°C", t, config.cpu_critical_temp_c));
+                parts.push(format!("CPU {:.0}°C >= {:.0}°C", t, config.cpu_critical_temp_c));
             }
             if let Some(t) = gpu_hit {
-                parts.push(format!("GPU {:.0}°C ≥ {:.0}°C", t, config.gpu_critical_temp_c));
+                parts.push(format!("GPU {:.0}°C >= {:.0}°C", t, config.gpu_critical_temp_c));
             }
-            self.safety_reason = Some(parts.join(" · "));
+            self.safety_reason = Some(parts.join(" | "));
         } else if self.safety_override_active {
             let cpu_safe = cpu_temp.is_none_or(|t| t <= config.safety_release_temp_c);
             let gpu_safe = gpu_temp.is_none_or(|t| t <= config.safety_release_temp_c);

@@ -27,14 +27,15 @@ else
 fi
 
 echo "==> [4/6] Instalando binarios en /usr/local/bin y servicios systemd..."
-sudo install -m 0755 target/release/nitro-fan-daemon /usr/local/bin/nitro-fan-daemon
-sudo install -m 0755 target/release/nitro-fan-tray /usr/local/bin/nitro-fan-tray
-sudo install -m 0755 target/release/nitro-fan-gui /usr/local/bin/nitro-fan-gui
-sudo install -m 0644 packaging/nitro-fan-daemon.service /etc/systemd/system/nitro-fan-daemon.service
-sudo install -m 0755 packaging/nitro-fan-sleep.sh /etc/systemd/system-sleep/nitro-fan
+sudo install -D -m 0755 target/release/nitro-fan-daemon /usr/local/bin/nitro-fan-daemon
+sudo install -D -m 0755 target/release/nitro-fan-tray /usr/local/bin/nitro-fan-tray
+sudo install -D -m 0755 target/release/nitro-fan-gui /usr/local/bin/nitro-fan-gui
+sudo install -D -m 0644 packaging/nitro-fan-daemon.service /etc/systemd/system/nitro-fan-daemon.service
+sudo install -D -m 0755 packaging/nitro-fan-sleep.sh /etc/systemd/system-sleep/nitro-fan
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now nitro-fan-daemon.service
+sudo systemctl enable nitro-fan-daemon.service
+sudo systemctl restart nitro-fan-daemon.service
 
 echo "==> [5/6] Instalando accesos directos y autoarranque de usuario..."
 mkdir -p "$HOME/.local/share/applications" "$HOME/.config/autostart"
