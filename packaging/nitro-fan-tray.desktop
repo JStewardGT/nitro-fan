@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NitroFan Tray
+Comment=Icono en bandeja del sistema y alertas térmicas para NitroFan
+Exec=/usr/local/bin/nitro-fan-tray
+Icon=utilities-system-monitor
+Terminal=false
+Hidden=false
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-phase=2

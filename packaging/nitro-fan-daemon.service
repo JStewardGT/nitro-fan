@@ -1,0 +1,16 @@
+[Unit]
+Description=NitroFan Daemon (Acer Nitro AN515-52 EC Fan Controller)
+After=multi-user.target
+Conflicts=nbfc_service.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nitro-fan-daemon
+ExecStopPost=/usr/local/bin/nitro-fan-daemon --reset-ec
+RuntimeDirectory=nitro-fan
+RuntimeDirectoryMode=0755
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

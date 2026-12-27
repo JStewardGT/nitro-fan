@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NitroFan
+GenericName=Control térmico Acer Nitro 5
+Comment=Monitor de temperatura CPU/GPU y control de ventiladores para Acer Nitro AN515-52
+Exec=/usr/local/bin/nitro-fan-gui
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;Utility;
+StartupNotify=false
