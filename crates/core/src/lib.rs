@@ -136,6 +136,8 @@ mod tests {
             coolboost: false,
             ec_connected: true,
             timestamp_unix_ms: 123456,
+            cpu_history: vec![Some(52.0), Some(54.5)],
+            gpu_history: vec![Some(42.0), Some(43.0)],
         };
         let resp = Response::Status(snap.clone());
         let rjson = serde_json::to_string(&resp).unwrap();

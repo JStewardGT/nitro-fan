@@ -58,6 +58,10 @@ pub struct TelemetrySnapshot {
     pub coolboost: bool,
     pub ec_connected: bool,
     pub timestamp_unix_ms: u64,
+    #[serde(default)]
+    pub cpu_history: Vec<Option<f32>>,
+    #[serde(default)]
+    pub gpu_history: Vec<Option<f32>>,
 }
 
 impl Default for TelemetrySnapshot {
@@ -75,6 +79,8 @@ impl Default for TelemetrySnapshot {
             coolboost: false,
             ec_connected: false,
             timestamp_unix_ms: 0,
+            cpu_history: Vec::new(),
+            gpu_history: Vec::new(),
         }
     }
 }

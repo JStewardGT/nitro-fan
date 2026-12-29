@@ -99,14 +99,25 @@ impl NitroGui {
         match send_request(&self.socket_path, &Request::GetStatus) {
             Ok(Response::Status(snap)) => {
                 self.connected = true;
-                if self.cpu_history.len() >= HISTORY_LEN {
-                    self.cpu_history.pop_front();
+                if !snap.cpu_history.is_empty() || !snap.gpu_history.is_empty() {
+                    self.cpu_history.clear();
+                    self.gpu_history.clear();
+                    for &v in snap.cpu_history.iter().rev().take(HISTORY_LEN).rev() {
+                        self.cpu_history.push_back(v);
+                    }
+                    for &v in snap.gpu_history.iter().rev().take(HISTORY_LEN).rev() {
+                        self.gpu_history.push_back(v);
+                    }
+                } else {
+                    if self.cpu_history.len() >= HISTORY_LEN {
+                        self.cpu_history.pop_front();
+                    }
+                    if self.gpu_history.len() >= HISTORY_LEN {
+                        self.gpu_history.pop_front();
+                    }
+                    self.cpu_history.push_back(snap.cpu_temp_c);
+                    self.gpu_history.push_back(snap.gpu_temp_c);
                 }
-                if self.gpu_history.len() >= HISTORY_LEN {
-                    self.gpu_history.pop_front();
-                }
-                self.cpu_history.push_back(snap.cpu_temp_c);
-                self.gpu_history.push_back(snap.gpu_temp_c);
                 self.snapshot = snap;
             }
             _ => {
@@ -200,7 +211,7 @@ impl NitroGui {
                     .color(Color::from_rgb(0.56, 0.60, 0.68)),
             ]
             .spacing(2),
-            Space::with_width(Length::Fill),
+            Space::new().width(Length::Fill),
             container(
                 row![
                     status_dot(dot_color),
@@ -228,7 +239,7 @@ impl NitroGui {
                     container(text("!").size(12).color(Color::from_rgb(0.08, 0.08, 0.10)))
                         .padding([2, 7])
                         .style(pill_style(Color::from_rgb(1.0, 0.72, 0.18))),
-                    Space::with_width(8),
+                    Space::new().width(8),
                     column![
                         text("Protección Térmica Activa")
                             .size(13)
@@ -238,7 +249,7 @@ impl NitroGui {
                             .color(Color::from_rgb(0.92, 0.88, 0.80)),
                     ]
                     .spacing(2),
-                    Space::with_width(Length::Fill),
+                    Space::new().width(Length::Fill),
                     button(text("Pasar a Automático").size(12))
                         .padding([6, 12])
                         .style(mode_btn_style(true, Color::from_rgb(0.0, 0.72, 0.55)))
@@ -278,14 +289,14 @@ impl NitroGui {
             text("Historial (60 s)")
                 .size(11)
                 .color(Color::from_rgb(0.65, 0.69, 0.76)),
-            Space::with_width(Length::Fill),
+            Space::new().width(Length::Fill),
             row![
                 color_swatch(COLOR_CPU),
                 text("CPU").size(11).color(COLOR_CPU),
             ]
             .spacing(5)
             .align_y(Alignment::Center),
-            Space::with_width(12),
+            Space::new().width(12),
             row![
                 color_swatch(COLOR_GPU),
                 text("GPU").size(11).color(COLOR_GPU),
@@ -344,7 +355,7 @@ impl NitroGui {
                 .padding([4, 8])
                 .style(subtle_btn_style())
                 .on_press(Message::ToggleSettings),
-            Space::with_width(Length::Fill),
+            Space::new().width(Length::Fill),
         ]
         .align_y(Alignment::Center);
 
@@ -380,7 +391,7 @@ impl NitroGui {
                         ))
                         .size(12)
                         .color(Color::from_rgb(0.88, 0.90, 0.94)),
-                        Space::with_width(Length::Fill),
+                        Space::new().width(Length::Fill),
                         text(format!(
                             "Alerta: CPU >= {:.0}°C | GPU >= {:.0}°C",
                             self.config.cpu_critical_temp_c, self.config.gpu_critical_temp_c
@@ -398,7 +409,7 @@ impl NitroGui {
                             .padding([5, 10])
                             .style(subtle_btn_style())
                             .on_press(Message::ResetCurve),
-                        Space::with_width(Length::Fill),
+                        Space::new().width(Length::Fill),
                         button(text("Guardar").size(11))
                             .padding([5, 14])
                             .style(mode_btn_style(true, Color::from_rgb(0.0, 0.72, 0.55)))
@@ -454,19 +465,19 @@ fn sensor_card<'a>(
         column![
             row![
                 text(title).size(13).color(accent),
-                Space::with_width(Length::Fill),
+                Space::new().width(Length::Fill),
                 text(subtitle)
                     .size(10)
                     .color(Color::from_rgb(0.55, 0.59, 0.67)),
             ]
             .align_y(Alignment::Center),
             text(temp_str).size(28).color(tcolor),
-            progress_bar(0.0..=100.0, bar_val).height(6),
+            progress_bar(0.0..=100.0, bar_val).girth(6),
             row![
                 text(format!("{rpm} RPM"))
                     .size(11)
                     .color(Color::from_rgb(0.84, 0.87, 0.92)),
-                Space::with_width(Length::Fill),
+                Space::new().width(Length::Fill),
                 text(format!("Objetivo: {target_pct}%"))
                     .size(11)
                     .color(Color::from_rgb(0.60, 0.64, 0.72)),
@@ -592,7 +603,7 @@ fn subtle_btn_style() -> impl Fn(&Theme, button::Status) -> button::Style {
 }
 
 fn status_dot<'a>(color: Color) -> Element<'a, Message> {
-    container(Space::new(8, 8))
+    container(Space::new().width(8).height(8))
         .style(move |_| container::Style {
             background: Some(Background::Color(color)),
             border: Border {
@@ -605,7 +616,7 @@ fn status_dot<'a>(color: Color) -> Element<'a, Message> {
 }
 
 fn color_swatch<'a>(color: Color) -> Element<'a, Message> {
-    container(Space::new(9, 9))
+    container(Space::new().width(9).height(9))
         .style(move |_| container::Style {
             background: Some(Background::Color(color)),
             border: Border {
@@ -683,14 +694,19 @@ fn main() -> iced::Result {
 
     let socket_path = parse_socket_arg();
 
-    iced::application("NitroFan — Acer Nitro AN515-52", NitroGui::update, NitroGui::view)
-        .subscription(NitroGui::subscription)
-        .theme(|_| Theme::Dark)
-        .window(window::Settings {
-            size: Size::new(540.0, 440.0),
-            resizable: true,
-            icon: build_window_icon(),
-            ..Default::default()
-        })
-        .run_with(move || NitroGui::new(socket_path.clone()))
+    iced::application(
+        move || NitroGui::new(socket_path.clone()),
+        NitroGui::update,
+        NitroGui::view,
+    )
+    .title("NitroFan — Acer Nitro AN515-52")
+    .subscription(NitroGui::subscription)
+    .theme(|_: &NitroGui| Theme::Dark)
+    .window(window::Settings {
+        size: Size::new(540.0, 440.0),
+        resizable: true,
+        icon: build_window_icon(),
+        ..Default::default()
+    })
+    .run()
 }

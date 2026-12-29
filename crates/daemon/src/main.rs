@@ -2,6 +2,7 @@ mod ec;
 mod ipc;
 mod sensors;
 
+use std::collections::VecDeque;
 use std::env;
 use std::fs;
 use std::os::unix::io::AsRawFd;
@@ -134,6 +135,9 @@ fn main() {
     let mut controller = FanControllerState::new();
     let mut mode = FanMode::Auto;
     let mut snapshot = TelemetrySnapshot::default();
+    const MAX_HISTORY: usize = 60;
+    let mut cpu_history: VecDeque<Option<f32>> = VecDeque::with_capacity(MAX_HISTORY);
+    let mut gpu_history: VecDeque<Option<f32>> = VecDeque::with_capacity(MAX_HISTORY);
 
     let mut last_tick = Instant::now();
     let mut last_wall = SystemTime::now();
@@ -178,6 +182,15 @@ fn main() {
             let cpu_rpm = ec.read_cpu_rpm().unwrap_or(0);
             let gpu_rpm = ec.read_gpu_rpm().unwrap_or(0);
 
+            if cpu_history.len() >= MAX_HISTORY {
+                cpu_history.pop_front();
+            }
+            if gpu_history.len() >= MAX_HISTORY {
+                gpu_history.pop_front();
+            }
+            cpu_history.push_back(cpu_temp);
+            gpu_history.push_back(gpu_temp);
+
             snapshot = TelemetrySnapshot {
                 cpu_temp_c: cpu_temp,
                 gpu_temp_c: gpu_temp,
@@ -191,6 +204,8 @@ fn main() {
                 coolboost: decision.coolboost,
                 ec_connected,
                 timestamp_unix_ms: unix_ms_now(),
+                cpu_history: cpu_history.iter().copied().collect(),
+                gpu_history: gpu_history.iter().copied().collect(),
             };
         }
 
